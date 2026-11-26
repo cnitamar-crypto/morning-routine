@@ -104,7 +104,8 @@ const hash = location.hash.toLowerCase();
 const nowMin = new Date().getHours()*60 + new Date().getMinutes();
 // מצב בדיקה: #test בכתובת, או כשפותחים מחוץ לשעות הבוקר (5:30–7:17) — השעון מתחיל ב-6:20 ברגע הטעינה
 // מסך ערב: #evening בכתובת, או כשפותחים בין 17:00 ל-22:00
-let EVENING = hash.includes('evening') || (!hash.includes('test') && !hash.includes('fast') && !hash.includes('morning') && nowMin >= 1020 && nowMin < 1320);
+const FORCE = window.FORCE_MODE || '';   // 'morning' / 'evening' — לגרסאות התצוגה הנפרדות
+let EVENING = FORCE === 'evening' || (FORCE !== 'morning' && hash.includes('evening')) || (FORCE !== 'morning' && !hash.includes('test') && !hash.includes('fast') && !hash.includes('morning') && nowMin >= 1020 && nowMin < 1320);
 const TEST = params.has('test') || hash.includes('test') || hash.includes('fast') || nowMin < 330 || nowMin > 437;
 // #fast — שעון מהיר פי 10
 const SPEED = Number(params.get('speed')) || (hash.includes('fast') ? 10 : 1);
@@ -446,6 +447,7 @@ function setModeText(){
   else { m.textContent = TEST ? 'מצב בדיקה: השעון מתחיל ב-6:20' + (SPEED > 1 ? ' ורץ פי ' + SPEED : '') : ''; sw.textContent = '🌙 עבור למסך ערב'; }
 }
 setModeText();
+if (FORCE) document.getElementById('switch').style.display = 'none';
 document.getElementById('switch').onclick = () => { EVENING = !EVENING; setModeText(); };
 document.getElementById('go').onclick = async () => {
   started = true;
