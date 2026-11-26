@@ -5,20 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>שגרת בוקר — כרם</title>
 <style>
-  :root{--bg:#fdf6e3;--ink:#2b2b2b;--quiet:#8a8170;--accent:#1f6feb;--accent-d:#1553b0;--good:#2da44e;--warn:#d4a017;--late:#e8730c;--card:#fff;--line:#e3dccb}
+  :root{--bg:#fdf6e3;--ink:#2b2b2b;--quiet:#8a8170;--accent:#1f6feb;--accent-d:#1553b0;--good:#2da44e;--warn:#d4a017;--late:#e8730c;--card:#fff;--line:#e3dccb;--tb:rgba(255,255,255,.75)}
+  /* רקע לפי עולם השבוע */
+  body[data-world=pirates]{--bg:#e6f6ff;--ink:#16324a;--quiet:#4f6f86;--line:#b9d9ec;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0 60 Q150 20 300 60 T600 60 T900 60 T1200 60 V120 H0Z' fill='%2389c9ee'/%3E%3Cpath d='M0 88 Q150 55 300 88 T600 88 T900 88 T1200 88 V120 H0Z' fill='%234a9fd8'/%3E%3C/svg%3E") bottom/100% 15vh no-repeat, radial-gradient(130px 34px at 14% 34%,#fff 92%,transparent 100%), radial-gradient(100px 28px at 80% 24%,#fff 92%,transparent 100%), linear-gradient(#bfe6ff,#eef9ff 75%)}
+  body[data-world=jungle]{--bg:#eaf7df;--ink:#1f3a17;--quiet:#4e6b3f;--line:#bfe0a8;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0 120 V70 Q60 20 120 70 Q180 10 240 65 Q300 25 360 70 Q420 15 480 68 Q540 30 600 70 Q660 10 720 66 Q780 25 840 70 Q900 15 960 68 Q1020 30 1080 70 Q1140 20 1200 70 V120Z' fill='%2378bf63'/%3E%3Cpath d='M0 120 V95 Q100 60 200 95 T400 95 T600 95 T800 95 T1000 95 T1200 95 V120Z' fill='%234a9640'/%3E%3C/svg%3E") bottom/100% 17vh no-repeat, radial-gradient(160px 160px at 0 0,#8ccf6f 96%,transparent 100%), radial-gradient(140px 140px at 100% 0,#8ccf6f 96%,transparent 100%), linear-gradient(#d4efbf,#f3fbec 75%)}
+  body[data-world=space]{--bg:#0f1d44;--ink:#eef2ff;--quiet:#aab6e6;--card:#1b2c5e;--line:#34488a;--tb:rgba(255,255,255,.12);
+    background:radial-gradient(circle 54px at 90% 84%,#f2a65a 96%,transparent 100%), radial-gradient(circle 26px at 7% 62%,#9fb4ff 96%,transparent 100%), radial-gradient(circle 1.6px at 20px 30px,#fff 98%,transparent) 0 0/120px 110px, radial-gradient(circle 1.2px at 70px 80px,#cfd8ff 98%,transparent) 0 0/150px 130px, radial-gradient(circle 2px at 100px 20px,#fff 98%,transparent) 0 0/210px 170px, linear-gradient(#0b1638,#1f3270)}
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  html{background:#fdf6e3}
+  html,body{height:100%;color:var(--ink);font-family:system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
   #app{position:relative;height:100%;display:flex;flex-direction:column}
   /* פס הדרך */
-  #road{height:96px;position:relative;flex:none}
-  .end{position:absolute;top:26px;font-size:clamp(26px,6vmin,38px)}
+  #topbar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 0;flex:none;position:relative;z-index:6}
+  .tb{font-size:clamp(16px,3.5vmin,22px);padding:8px 16px;border-radius:22px;border:2px solid var(--line);background:var(--tb);color:var(--ink);cursor:pointer}
+  .tb.on{background:var(--warn);border-color:var(--warn);color:#1d1d1d;font-weight:700}
+  #road{height:80px;position:relative;flex:none}
+  .end{position:absolute;top:18px;font-size:clamp(26px,6vmin,38px)}
   .home{right:22px}.gan{left:22px}
-  .track{position:absolute;left:clamp(50px,10vw,80px);right:clamp(50px,10vw,80px);top:46px;height:12px;border-radius:6px;background:var(--line)}
+  .track{position:absolute;left:clamp(50px,10vw,80px);right:clamp(50px,10vw,80px);top:38px;height:12px;border-radius:6px;background:var(--line)}
   .done{position:absolute;right:0;top:0;height:12px;border-radius:6px;background:var(--good);width:0;transition:width 1s linear,background 1s}
   .marker{position:absolute;top:-30px;font-size:clamp(26px,6vmin,38px);transform:translateX(50%);transition:right 1s linear}
   #ship{top:12px;font-size:clamp(22px,5vmin,30px)}
   /* אזור מרכזי */
-  #main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vmin,22px);padding:0 clamp(16px,4vw,40px) 60px;text-align:center}
+  #main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vmin,22px);padding:0 clamp(16px,4vw,40px) clamp(10px,6vmin,60px);text-align:center}
   .row{display:flex;align-items:center;gap:clamp(16px,6vw,48px)}
   .pic{font-size:clamp(72px,20vmin,150px);line-height:1}
   .letter{font-size:clamp(60px,16vmin,120px);font-weight:900;color:var(--accent)}
@@ -30,14 +41,13 @@
   .choice{font-size:clamp(60px,16vmin,120px);background:var(--card);border:5px solid var(--line);border-radius:36px;padding:clamp(12px,3vmin,22px) clamp(16px,5vw,40px);cursor:pointer}
   .choice span{display:block;font-size:clamp(18px,4.5vmin,32px);font-weight:700;margin-top:6px;color:var(--ink)}
   .choice.on{border-color:var(--good)}
-  #skip{position:absolute;left:24px;bottom:24px;font-size:24px;padding:10px 26px;border-radius:28px;border:2px solid #cfc6b2;background:transparent;color:var(--quiet);cursor:pointer}
+  #skip{position:absolute;left:24px;bottom:24px;font-size:24px;padding:10px 26px;border-radius:28px;border:2px solid var(--line);background:var(--tb);color:var(--quiet);cursor:pointer}
   #confetti{position:fixed;inset:0;pointer-events:none}
-  #corner{position:fixed;top:0;left:0;width:90px;height:90px;z-index:5}
   #overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:10}
-  #overlay .box{background:#fff;border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:14px;min-width:340px}
+  #overlay .box{background:#fff;color:#222;border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:14px;min-width:340px}
   #overlay h2{font-size:26px;margin-bottom:6px}
   #overlay button{font-size:22px;padding:12px;border-radius:12px;border:1px solid #ccc;background:#f6f6f6;cursor:pointer}
-  #start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:8}
+  #start{position:fixed;inset:0;background:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,3vmin,28px);z-index:8}
   /* מצלמה */
   #cam{position:fixed;inset:0;background:#000;display:none;z-index:7}
   #cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
@@ -48,20 +58,32 @@
   .clothes{display:flex;gap:clamp(12px,4vw,36px);flex-wrap:wrap;justify-content:center}
   .cl{font-size:clamp(46px,12vmin,90px);text-align:center;line-height:1.1}
   .cl span{display:block;font-size:clamp(15px,3.5vmin,24px);font-weight:700;margin-top:4px}
-  .cl.ev{background:#fff4d6;border-radius:20px;padding:6px 10px}
+  .cl.ev{background:#fff4d6;color:#1d1d1d;border-radius:20px;padding:6px 10px}
   #cam .count{position:absolute;top:4vh;right:8vw;font-size:min(24vh,30vw);font-weight:900;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.5)}
   #cam .hint{position:absolute;bottom:4vh;left:0;right:0;text-align:center;color:#fff;font-size:clamp(20px,4.5vmin,32px);font-weight:700;text-shadow:0 2px 8px #000}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
   .shot{max-height:44vh;max-width:min(60vw,90vmin);border-radius:24px;border:6px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.2)}
   .mic{width:clamp(130px,30vmin,200px);height:clamp(130px,30vmin,200px);border-radius:50%;background:#f85149;color:#fff;font-size:clamp(56px,14vmin,90px);display:flex;align-items:center;justify-content:center;animation:pulse 1s infinite;cursor:pointer}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-  .again{font-size:24px;padding:10px 24px;border-radius:28px;border:2px solid #cfc6b2;background:#fff;color:var(--ink);cursor:pointer}
+  .again{font-size:clamp(17px,3.8vmin,24px);padding:10px 24px;border-radius:28px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  /* מסך נמוך (טלפון לרוחב) */
+  @media (max-height:450px){
+    .pic{font-size:54px}.letter{font-size:46px}.title{font-size:26px}.sub{font-size:16px}
+    .big{width:92px;height:92px;font-size:42px;box-shadow:0 6px 0 var(--accent-d)}
+    .choice{font-size:48px;padding:8px 18px}.choice span{font-size:16px}
+    .cl{font-size:40px}.cl span{font-size:14px}
+    #road{height:62px}.track{top:30px}.end{top:12px;font-size:26px}.marker{font-size:26px;top:-24px}#ship{top:8px;font-size:20px}
+    #topbar{padding-top:4px}.tb{padding:4px 12px;font-size:15px}
+    #main{gap:8px}.mic{width:100px;height:100px;font-size:48px}.shot{max-height:38vh}
+    #skip{font-size:16px;padding:6px 16px;bottom:10px;left:12px}
+  }
   body.sleep #app{display:none}
   body.sleep{background:#000}
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="topbar"><button class="tb" id="parentBtn" title="לחיצה ארוכה">⚙️</button><button class="tb" id="quickBtn">⚡ מהיר</button></div>
   <div id="road">
     <div class="end home">🏠</div>
     <div class="end gan">🏫</div>
@@ -75,20 +97,22 @@
   <button id="skip">דלג</button>
 </div>
 <div id="start">
-  <div class="pic">🦜</div>
-  <div class="title">אהוי, קפטן כרם!</div>
+  <div class="pic" id="startPic">🦜</div>
+  <div class="title" id="startTitle">אהוי, קפטן כרם!</div>
   <button class="big" id="go">▶</button>
   <div class="sub" id="mode"></div>
   <button class="again" id="switch"></button>
-  <div class="sub" style="font-size:14px;opacity:.6">גרסה 6</div>
+  <div class="sub" style="font-size:14px;opacity:.6">גרסה 7</div>
 </div>
-<div id="corner"></div>
 <div id="overlay"><div class="box">
   <h2>מסך הורים</h2>
   <button data-a="restart">התחל מחדש</button>
   <button data-a="skip">לשלב הבא</button>
   <button data-a="evening">מסך ערב</button>
   <button data-a="morning">מסך בוקר</button>
+  <button data-a="w-pirates">עולם: פיראטים 🦜</button>
+  <button data-a="w-jungle">עולם: ג׳ונגל 🐒</button>
+  <button data-a="w-space">עולם: חלל 🚀</button>
   <button data-a="full">מסך מלא</button>
   <button data-a="close">סגור</button>
 </div></div>
@@ -119,18 +143,50 @@ const STEPS = [
   {id:'out',     title:'יוצאים עם התיק', pic:'🎒', letter:'י', confirm:'photo', frame:'body', min:3,  say:'תיק על הגב!'}
 ];
 
-/* תסריט פיראטים */
-const LINES = {
-  open:   ['אהוי, קפטן כרם! בוקר טוב!', 'הספינה התעוררה, ואתה?', 'קפטן על הסיפון!'],
-  to_bath:['לנקות את הסיפון, מלח!', 'כל פיראט מצחצח שיניים!', 'לשטוף פנים במי הים!'],
-  to_food:['הספינה רעבה, לשולחן!', 'ארוחת פיראטים, קדימה!', 'אוצר בצלחת מחכה!'],
-  to_dress:['מדי פיראט, מהר!', 'להתלבש להפלגה!', 'פיראט לא מפליג בפיג׳מה!'],
-  to_today:['מפת היום, קפטן!', 'מה רשום במפה היום?', 'המשקפת מראה...'],
-  to_out: ['תיק על הגב, קפטן!'],
-  praise: ['יו-הו-הו, כל הכבוד!', 'פיראט אמיתי!', 'הקפטן גאה בך!'],
-  finish: ['הספינה מפליגה!', 'הפלגה נעימה בגן!', 'הרימו עוגן, יוצאים!'],
-  timeup: ['הספינה יוצאת, קפטן!']
+/* ===== עולמות ותסריטים ===== */
+const WORLDS = {
+  pirates:{icon:'🦜', title:'אהוי, קפטן כרם!', mark:'⛵', end:'⛵', lines:{
+    open:['אהוי, קפטן כרם! בוקר טוב!','הספינה התעוררה, ואתה?','קפטן על הסיפון!'],
+    to_bath:['לנקות את הסיפון, מלח!','כל פיראט מצחצח שיניים!','לשטוף פנים במי הים!'],
+    to_food:['הספינה רעבה, לשולחן!','ארוחת פיראטים, קדימה!','אוצר בצלחת מחכה!'],
+    to_dress:['מדי פיראט, מהר!','להתלבש להפלגה!','פיראט לא מפליג בפיג׳מה!'],
+    to_today:['מפת היום, קפטן!','מה רשום במפה היום?'],
+    to_out:['תיק על הגב, קפטן!'],
+    praise:['יו-הו-הו, כל הכבוד!','פיראט אמיתי!','הקפטן גאה בך!'],
+    finish:['הספינה מפליגה!','הפלגה נעימה בגן!','הרימו עוגן, יוצאים!'],
+    timeup:['הספינה יוצאת, קפטן!'],
+    eve_open:['קפטן, מכינים בגדים למחר!'], eve_sun:['מחר טיול ביער! נעליים וכובע לכיסא!'], eve_night:['לילה טוב, קפטן! הספינה נחה.']}},
+  jungle:{icon:'🐒', title:'בוקר טוב, חוקר הג׳ונגל!', mark:'🐒', end:'🌴', lines:{
+    open:['בוקר טוב, חוקר הג׳ונגל!','הקופים כבר ערים!','הג׳ונגל מתעורר, ואתה?'],
+    to_bath:['לנהר, להתרענן!','גם האריה מצחצח!','פיל שוטף פנים, ואתה?'],
+    to_food:['הקופים כבר אוכלים!','ארוחת חוקרים, קדימה!','בטן של אריה רעבה!'],
+    to_dress:['בגדי סיור, קדימה!','להתלבש כמו חוקר!','התוכי מחכה לך לבוש!'],
+    to_today:['מה מחכה בג׳ונגל היום?','מפת הסיור של היום!'],
+    to_out:['תיק על הגב, חוקר!'],
+    praise:['שאגה של כל הכבוד!','חוקר אמיתי!','הקופים מוחאים כפיים!'],
+    finish:['יוצאים לסיור!','סיור נעים בגן!','הג׳ונגל קורא, יוצאים!'],
+    timeup:['הסיור יוצא, חוקר!'],
+    eve_open:['חוקר, מכינים בגדים למחר!'], eve_sun:['מחר טיול ביער! נעליים וכובע!'], eve_night:['לילה טוב, חוקר! הג׳ונגל נרדם.']}},
+  space:{icon:'🚀', title:'בוקר טוב, אסטרונאוט כרם!', mark:'🚀', end:'🚀', lines:{
+    open:['בוקר טוב, אסטרונאוט כרם!','מערכות פועלות, בוקר טוב!','החללית התעוררה, ואתה?'],
+    to_bath:['לתא הניקיון, אסטרונאוט!','מצחצחים לפני המראה!','שטיפת פנים, מערכות מוכנות!'],
+    to_food:['תדלוק אסטרונאוט, עכשיו!','מנוע ריק, לשולחן!','ארוחת חלל, קדימה!'],
+    to_dress:['לחליפת החלל!','להתלבש להמראה!','חליפה ומגפיים, מוכנים?'],
+    to_today:['מסלול הטיסה של היום!','המשימה של היום!'],
+    to_out:['תיק על הגב, אסטרונאוט!'],
+    praise:['משימה הושלמה!','אסטרונאוט אמיתי!','כל הכבוד, עד הירח!'],
+    finish:['3, 2, 1, המראה!','טיסה נעימה לגן!','מנועים פועלים, יוצאים!'],
+    timeup:['החללית ממריאה עכשיו!'],
+    eve_open:['אסטרונאוט, מכינים חליפה למחר!'], eve_sun:['מחר טיול ביער! נעליים וכובע!'], eve_night:['לילה טוב, אסטרונאוט! החללית נחה.']}}
 };
+let WORLD = 'pirates';
+try { WORLD = localStorage.getItem('world') || 'pirates'; } catch(e){}
+if (!WORLDS[WORLD]) WORLD = 'pirates';
+const W = WORLDS[WORLD], LINES = W.lines;
+document.body.dataset.world = WORLD;
+document.getElementById('startPic').textContent = W.icon;
+document.getElementById('startTitle').textContent = W.title;
+document.getElementById('ship').textContent = W.mark;
 const WEEK = {
   0:{pic:'🌲🧢', text:'היום טיול ביער! נעליים וכובע!'},
   2:{pic:'👵',   text:'היום סבתא מיכל מגיעה!'},
@@ -161,27 +217,35 @@ function say(text){
 }
 function pick(key){
   const arr = LINES[key]; if (!arr) return '';
-  let last = -1; try { last = Number(localStorage.getItem('last_'+key) ?? -1); } catch(e){}
+  let last = -1; try { last = Number(localStorage.getItem('last_'+WORLD+key) ?? -1); } catch(e){}
   let i = Math.floor(Math.random()*arr.length);
   if (arr.length > 1 && i === last) i = (i+1) % arr.length;
-  try { localStorage.setItem('last_'+key, i); } catch(e){}
+  try { localStorage.setItem('last_'+WORLD+key, i); } catch(e){}
   return arr[i];
 }
 
 /* ===== מצב ===== */
 let idx = 0, finished = false, busy = false;
 const main = document.getElementById('main');
-const totalMin = STEPS.reduce((s,x)=>s+x.min,0);
+let QUICK = false, RUN = STEPS;
+const QUICK_IDS = ['bath','dress','today','out'];   // מצב מהיר: שירותים, התלבשות, מה היום, יציאה — בלי צילום והקלטה
+function setQuick(on){
+  const order = STEPS.map(x => x.id), cur = RUN[idx] ? RUN[idx].id : null;
+  QUICK = on; RUN = QUICK ? STEPS.filter(x => QUICK_IDS.includes(x.id)) : STEPS;
+  if (cur){ const ci = order.indexOf(cur); idx = RUN.findIndex(x => order.indexOf(x.id) >= ci); if (idx < 0) idx = RUN.length; }
+  document.getElementById('quickBtn').classList.toggle('on', QUICK);
+  if (started && !finished && !busy && !EVENING){ if (idx >= RUN.length) finish('finish'); else showStep(); }
+}
 
 function el(html){ main.innerHTML = html; }
 
 function showStep(){
   busy = false;
-  const s = STEPS[idx];
+  const s = RUN[idx];
   if (s.confirm === 'auto'){ return showToday(); }
   let action = '';
-  if (s.confirm === 'record') action = `<button class="big" id="ok">🎤</button>`;
-  if (s.confirm === 'photo')  action = `<button class="big" id="ok">📷</button>`;
+  if (s.confirm === 'record') action = `<button class="big" id="ok">${QUICK ? '✅' : '🎤'}</button>`;
+  if (s.confirm === 'photo')  action = `<button class="big" id="ok">${QUICK ? '✅' : '📷'}</button>`;
   if (s.confirm === 'choice') action = `<div class="choices">
       <div class="choice" data-c="טוסט">🥪<span>טוסט</span></div>
       <div class="choice" data-c="קורנפלקס">🥣<span>קורנפלקס</span></div></div>`;
@@ -213,7 +277,8 @@ const retaken = {};
 async function doConfirm(s){
   if (busy) return; busy = true;
   let media = null;
-  if (s.confirm === 'photo'){
+  if (QUICK){ /* מצב מהיר: רק קונפטי */ }
+  else if (s.confirm === 'photo'){
     const b = await takePhoto(s.frame);
     if (b){ media = {type:'photo', blob:b}; save(s.id, b); }
   } else if (s.confirm === 'record'){
@@ -224,7 +289,7 @@ async function doConfirm(s){
 }
 
 async function reward(media, s){
-  const nextStep = STEPS[idx+1];
+  const nextStep = RUN[idx+1];
   burst();
   const isPhoto = media && media.type === 'photo';
   el(`${isPhoto ? `<img class="shot" src="${URL.createObjectURL(media.blob)}" alt="">` : '<div class="pic">🎉</div>'}
@@ -324,13 +389,13 @@ async function save(step, blob){
 
 function next(){
   idx++;
-  if (idx >= STEPS.length) return finish('finish');
+  if (idx >= RUN.length) return finish('finish');
   showStep();
 }
 
 async function finish(kind){
   if (finished) return; finished = true;
-  el(`<div class="pic">⛵</div><div class="title">יוצאים!</div>`);
+  el(`<div class="pic">${W.end}</div><div class="title">יוצאים!</div>`);
   burst();
   await say(pick(kind));
   setTimeout(() => document.body.classList.add('sleep'), 60000);
@@ -346,7 +411,7 @@ function tick(){
   done.style.width = (frac*100) + '%';
   done.style.background = left > 15 ? 'var(--good)' : left > 5 ? 'var(--warn)' : 'var(--late)';
   document.getElementById('bus').style.right = (frac*100) + '%';
-  const doneMin = STEPS.slice(0, idx).reduce((a,x)=>a+x.min,0);
+  const doneMin = RUN.slice(0, idx).reduce((a,x)=>a+x.min,0), totalMin = RUN.reduce((a,x)=>a+x.min,0);
   document.getElementById('ship').style.right = (Math.min(1, doneMin/totalMin)*100) + '%';
   if (n >= l && !finished && started) finish('timeup');
 }
@@ -408,7 +473,8 @@ async function showEvening(){
   document.getElementById('road').style.display = 'none';
   document.getElementById('skip').style.display = 'none';
   el(`<div class="pic">🌙</div><div class="title">בודקים את מזג האוויר...</div>`);
-  const sayP = say('קפטן, מכינים בגדים למחר!');
+  document.getElementById('topbar').style.visibility = 'hidden';
+  const sayP = say(pick('eve_open'));
   const w = await getWeather();
   const ww = weatherWords(w);
   const tmr = (new Date(now()).getDay() + 1) % 7;
@@ -423,15 +489,16 @@ async function showEvening(){
       <button class="big" id="ok">📷</button>`);
   await sayP;
   await say(ww.text.replace(/\(.*\)/, ''));
-  if (extra.length) await say('מחר טיול ביער! נעליים וכובע לכיסא!');
+  if (extra.length) await say(pick('eve_sun'));
   document.getElementById('ok').onclick = async () => {
     if (busy) return; busy = true;
+    const night = pick('eve_night');
     const b = await takePhoto('hold');
     if (b) save('evening', b);
     burst();
     el(`${b ? `<img class="shot" src="${URL.createObjectURL(b)}" alt="">` : '<div class="pic">🌙</div>'}
-        <div class="title">לילה טוב, קפטן!</div>`);
-    await Promise.all([say('לילה טוב, קפטן! הספינה נחה.'), wait(4000)]);
+        <div class="title">${night}</div>`);
+    await Promise.all([say(night), wait(4000)]);
     finished = true;
     setTimeout(() => document.body.classList.add('sleep'), 30000);
   };
@@ -456,15 +523,16 @@ document.getElementById('go').onclick = async () => {
   // בקשת הרשאה למצלמה ולמיקרופון פעם אחת, בהתחלה — לא באמצע שלב
   try { const p = await navigator.mediaDevices.getUserMedia({video:true, audio:true}); p.getTracks().forEach(t => t.stop()); } catch(e){}
   tick();
-  await say(pick('open'));
   if (EVENING) return showEvening();
+  await say(pick('open'));
   showStep();
 };
-/* מסך הורים: לחיצה ארוכה של 2 שניות בפינה השמאלית העליונה */
+document.getElementById('quickBtn').onclick = () => setQuick(!QUICK);
+/* מסך הורים: לחיצה ארוכה של 2 שניות על ⚙️ (מגן מלחיצות של ילדים) */
 let pressT;
-const corner = document.getElementById('corner'), ov = document.getElementById('overlay');
-corner.addEventListener('pointerdown', () => pressT = setTimeout(() => ov.style.display='flex', 2000));
-['pointerup','pointerleave','pointercancel'].forEach(e => corner.addEventListener(e, () => clearTimeout(pressT)));
+const pb = document.getElementById('parentBtn'), ov = document.getElementById('overlay');
+pb.addEventListener('pointerdown', () => pressT = setTimeout(() => ov.style.display='flex', 2000));
+['pointerup','pointerleave','pointercancel'].forEach(e => pb.addEventListener(e, () => clearTimeout(pressT)));
 ov.addEventListener('click', e => {
   const a = e.target.dataset.a; if (!a) return;
   ov.style.display = 'none';
@@ -472,6 +540,7 @@ ov.addEventListener('click', e => {
   if (a === 'skip' && started && !finished) next();
   if (a === 'evening'){ location.hash = 'evening'; location.reload(); }
   if (a === 'morning'){ location.hash = 'morning'; location.reload(); }
+  if (a.startsWith('w-')){ try { localStorage.setItem('world', a.slice(2)); } catch(e){} location.reload(); }
   if (a === 'full') document.documentElement.requestFullscreen?.();
 });
 </script>
