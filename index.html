@@ -44,6 +44,11 @@
   #cam .frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:6px dashed #fff;opacity:.9}
   #cam .frame.face{width:min(34vh,70vw);height:min(44vh,90vw);border-radius:50%}
   #cam .frame.body{width:min(40vh,80vw);height:86vh;border-radius:40px}
+  #cam .frame.hold{width:min(70vh,85vw);height:min(50vh,60vw);border-radius:30px}
+  .clothes{display:flex;gap:clamp(12px,4vw,36px);flex-wrap:wrap;justify-content:center}
+  .cl{font-size:clamp(46px,12vmin,90px);text-align:center;line-height:1.1}
+  .cl span{display:block;font-size:clamp(15px,3.5vmin,24px);font-weight:700;margin-top:4px}
+  .cl.ev{background:#fff4d6;border-radius:20px;padding:6px 10px}
   #cam .count{position:absolute;top:4vh;right:8vw;font-size:min(24vh,30vw);font-weight:900;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.5)}
   #cam .hint{position:absolute;bottom:4vh;left:0;right:0;text-align:center;color:#fff;font-size:clamp(20px,4.5vmin,32px);font-weight:700;text-shadow:0 2px 8px #000}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
@@ -80,6 +85,8 @@
   <h2>מסך הורים</h2>
   <button data-a="restart">התחל מחדש</button>
   <button data-a="skip">לשלב הבא</button>
+  <button data-a="evening">מסך ערב</button>
+  <button data-a="morning">מסך בוקר</button>
   <button data-a="full">מסך מלא</button>
   <button data-a="close">סגור</button>
 </div></div>
@@ -94,6 +101,8 @@ const params = new URLSearchParams(location.search);
 const hash = location.hash.toLowerCase();
 const nowMin = new Date().getHours()*60 + new Date().getMinutes();
 // מצב בדיקה: #test בכתובת, או כשפותחים מחוץ לשעות הבוקר (5:30–7:17) — השעון מתחיל ב-6:20 ברגע הטעינה
+// מסך ערב: #evening בכתובת, או כשפותחים בין 17:00 ל-22:00
+const EVENING = hash.includes('evening') || (!hash.includes('test') && !hash.includes('fast') && !hash.includes('morning') && nowMin >= 1020 && nowMin < 1320);
 const TEST = params.has('test') || hash.includes('test') || hash.includes('fast') || nowMin < 330 || nowMin > 437;
 // #fast — שעון מהיר פי 10
 const SPEED = Number(params.get('speed')) || (hash.includes('fast') ? 10 : 1);
@@ -240,7 +249,7 @@ async function takePhoto(kind){
   } catch(e){ return null; }               // אין מצלמה / אין הרשאה → ממשיכים בלי צילום
   v.srcObject = stream;
   document.getElementById('frame').className = 'frame ' + (kind || 'face');
-  document.getElementById('hint').textContent = kind === 'body' ? 'כל הגוף בתוך המסגרת' : 'הפנים בתוך העיגול';
+  document.getElementById('hint').textContent = {body:'כל הגוף בתוך המסגרת', hold:'תחזיק את הבגדים מול המצלמה'}[kind] || 'הפנים בתוך העיגול';
   cam.style.display = 'block';
   await v.play().catch(()=>{});
   await wait(1500);
@@ -326,6 +335,7 @@ async function finish(kind){
 
 /* ===== פס הדרך ===== */
 function tick(){
+  if (EVENING) return;
   const s = at(START), l = at(LEAVE), n = now();
   const frac = Math.min(1, Math.max(0, (n - s) / (l - s)));
   const left = (l - n) / 60000;
@@ -355,11 +365,81 @@ function draw(){
   if (parts.length) requestAnimationFrame(draw); else cx.clearRect(0,0,cv.width,cv.height);
 }
 
+/* ===== מסך ערב ===== */
+const TOMORROW = { 0: [{e:'🧢', t:'כובע'}, {e:'👟', t:'נעליים סגורות'}] };   // ראשון: טיול ביער
+const DEFAULT_COORDS = {lat:32.08, lon:34.78};   // מרכז הארץ, אם אין מיקום
+function getCoords(){
+  return new Promise(res => {
+    try { const c = JSON.parse(localStorage.getItem('coords')); if (c) return res(c); } catch(e){}
+    if (!navigator.geolocation) return res(DEFAULT_COORDS);
+    navigator.geolocation.getCurrentPosition(
+      p => { const c = {lat:+p.coords.latitude.toFixed(2), lon:+p.coords.longitude.toFixed(2)}; try { localStorage.setItem('coords', JSON.stringify(c)); } catch(e){} res(c); },
+      () => res(DEFAULT_COORDS), {timeout:8000});
+  });
+}
+async function getWeather(){
+  try {
+    const c = await getCoords();
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`;
+    const r = await fetch(url); const j = await r.json();
+    return {max: Math.round(j.daily.temperature_2m_max[1]), min: Math.round(j.daily.temperature_2m_min[1]), rain: j.daily.precipitation_probability_max[1] || 0};
+  } catch(e){ return null; }   // בלי אינטרנט → בלי מזג אוויר
+}
+function clothesFor(w){
+  let list;
+  if (!w) list = [{e:'👕',t:'חולצה'},{e:'👖',t:'מכנסיים'}];
+  else if (w.max >= 25) list = [{e:'👕',t:'חולצה קצרה'},{e:'🩳',t:'מכנסיים קצרים'}];
+  else if (w.max >= 18) list = [{e:'👕',t:'חולצה ארוכה'},{e:'👖',t:'מכנסיים ארוכים'}];
+  else list = [{e:'🧥',t:'מעיל'},{e:'👕',t:'חולצה ארוכה'},{e:'👖',t:'מכנסיים ארוכים'}];
+  list.push({e:'🧦',t:'גרביים'});
+  if (w && w.rain >= 50) list.push({e:'🥾',t:'מגפיים'}); else list.push({e:'👟',t:'נעליים'});
+  return list;
+}
+function weatherWords(w){
+  if (!w) return {icon:'🌙', text:'מחר: מכינים בגדים'};
+  const temp = w.max < 16 ? 'קר' : w.max < 24 ? 'נעים' : 'חם';
+  const wet = w.rain >= 50;
+  return {icon: wet ? '🌧️' : w.max >= 24 ? '☀️' : '⛅', text: `מחר: ${temp}${wet ? ' וגשום' : ''} (${w.min}°–${w.max}°)`};
+}
+async function showEvening(){
+  document.getElementById('road').style.display = 'none';
+  document.getElementById('skip').style.display = 'none';
+  el(`<div class="pic">🌙</div><div class="title">בודקים את מזג האוויר...</div>`);
+  const sayP = say('קפטן, מכינים בגדים למחר!');
+  const w = await getWeather();
+  const ww = weatherWords(w);
+  const tmr = (new Date(now()).getDay() + 1) % 7;
+  const extra = TOMORROW[tmr] || [];
+  let items = clothesFor(w);
+  if (extra.some(x => x.t.includes('נעליים'))) items = items.filter(x => !x.t.includes('נעליים') && x.t !== 'מגפיים');
+  const html = items.map(x => `<div class="cl"><div>${x.e}</div><span>${x.t}</span></div>`).join('')
+             + extra.map(x => `<div class="cl ev"><div>${x.e}</div><span>${x.t}</span></div>`).join('');
+  el(`<div class="row"><div class="pic">${ww.icon}</div><div class="title">${ww.text}</div></div>
+      ${extra.length ? '<div class="sub">מחר טיול ביער!</div>' : ''}
+      <div class="clothes">${html}</div>
+      <button class="big" id="ok">📷</button>`);
+  await sayP;
+  await say(ww.text.replace(/\(.*\)/, ''));
+  if (extra.length) await say('מחר טיול ביער! נעליים וכובע לכיסא!');
+  document.getElementById('ok').onclick = async () => {
+    if (busy) return; busy = true;
+    const b = await takePhoto('hold');
+    if (b) save('evening', b);
+    burst();
+    el(`${b ? `<img class="shot" src="${URL.createObjectURL(b)}" alt="">` : '<div class="pic">🌙</div>'}
+        <div class="title">לילה טוב, קפטן!</div>`);
+    await Promise.all([say('לילה טוב, קפטן! הספינה נחה.'), wait(4000)]);
+    finished = true;
+    setTimeout(() => document.body.classList.add('sleep'), 30000);
+  };
+}
+
 /* ===== כפתורים ===== */
 function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
 document.getElementById('skip').onclick = () => { if (!busy && started) next(); };
 let started = false;
-if (TEST) document.getElementById('mode').textContent = 'מצב בדיקה: השעון מתחיל ב-6:20' + (SPEED > 1 ? ' ורץ פי ' + SPEED : '');
+if (EVENING) document.getElementById('mode').textContent = 'מסך ערב: מכינים בגדים למחר';
+else if (TEST) document.getElementById('mode').textContent = 'מצב בדיקה: השעון מתחיל ב-6:20' + (SPEED > 1 ? ' ורץ פי ' + SPEED : '');
 document.getElementById('go').onclick = async () => {
   started = true;
   document.getElementById('start').style.display = 'none';
@@ -368,6 +448,7 @@ document.getElementById('go').onclick = async () => {
   try { const p = await navigator.mediaDevices.getUserMedia({video:true, audio:true}); p.getTracks().forEach(t => t.stop()); } catch(e){}
   tick();
   await say(pick('open'));
+  if (EVENING) return showEvening();
   showStep();
 };
 /* מסך הורים: לחיצה ארוכה של 2 שניות בפינה השמאלית העליונה */
@@ -380,6 +461,8 @@ ov.addEventListener('click', e => {
   ov.style.display = 'none';
   if (a === 'restart') location.reload();
   if (a === 'skip' && started && !finished) next();
+  if (a === 'evening'){ location.hash = 'evening'; location.reload(); }
+  if (a === 'morning'){ location.hash = 'morning'; location.reload(); }
   if (a === 'full') document.documentElement.requestFullscreen?.();
 });
 </script>
