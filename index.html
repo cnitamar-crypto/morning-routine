@@ -79,7 +79,8 @@
   <div class="title">אהוי, קפטן כרם!</div>
   <button class="big" id="go">▶</button>
   <div class="sub" id="mode"></div>
-  <div class="sub" style="font-size:14px;opacity:.6">גרסה 5</div>
+  <button class="again" id="switch"></button>
+  <div class="sub" style="font-size:14px;opacity:.6">גרסה 6</div>
 </div>
 <div id="corner"></div>
 <div id="overlay"><div class="box">
@@ -103,7 +104,7 @@ const hash = location.hash.toLowerCase();
 const nowMin = new Date().getHours()*60 + new Date().getMinutes();
 // מצב בדיקה: #test בכתובת, או כשפותחים מחוץ לשעות הבוקר (5:30–7:17) — השעון מתחיל ב-6:20 ברגע הטעינה
 // מסך ערב: #evening בכתובת, או כשפותחים בין 17:00 ל-22:00
-const EVENING = hash.includes('evening') || (!hash.includes('test') && !hash.includes('fast') && !hash.includes('morning') && nowMin >= 1020 && nowMin < 1320);
+let EVENING = hash.includes('evening') || (!hash.includes('test') && !hash.includes('fast') && !hash.includes('morning') && nowMin >= 1020 && nowMin < 1320);
 const TEST = params.has('test') || hash.includes('test') || hash.includes('fast') || nowMin < 330 || nowMin > 437;
 // #fast — שעון מהיר פי 10
 const SPEED = Number(params.get('speed')) || (hash.includes('fast') ? 10 : 1);
@@ -439,8 +440,13 @@ async function showEvening(){
 function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
 document.getElementById('skip').onclick = () => { if (!busy && started) next(); };
 let started = false;
-if (EVENING) document.getElementById('mode').textContent = 'מסך ערב: מכינים בגדים למחר';
-else if (TEST) document.getElementById('mode').textContent = 'מצב בדיקה: השעון מתחיל ב-6:20' + (SPEED > 1 ? ' ורץ פי ' + SPEED : '');
+function setModeText(){
+  const m = document.getElementById('mode'), sw = document.getElementById('switch');
+  if (EVENING){ m.textContent = 'מסך ערב: מכינים בגדים למחר'; sw.textContent = '🌅 עבור לבדיקת בוקר'; }
+  else { m.textContent = TEST ? 'מצב בדיקה: השעון מתחיל ב-6:20' + (SPEED > 1 ? ' ורץ פי ' + SPEED : '') : ''; sw.textContent = '🌙 עבור למסך ערב'; }
+}
+setModeText();
+document.getElementById('switch').onclick = () => { EVENING = !EVENING; setModeText(); };
 document.getElementById('go').onclick = async () => {
   started = true;
   document.getElementById('start').style.display = 'none';
