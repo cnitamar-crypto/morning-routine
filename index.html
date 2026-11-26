@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>שגרת בוקר — כרם</title>
+<style>
+  :root{--bg:#fdf6e3;--ink:#2b2b2b;--quiet:#8a8170;--accent:#1f6feb;--accent-d:#1553b0;--good:#2da44e;--warn:#d4a017;--late:#e8730c;--card:#fff;--line:#e3dccb}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  #app{position:relative;height:100%;display:flex;flex-direction:column}
+  /* פס הדרך */
+  #road{height:96px;position:relative;flex:none}
+  .end{position:absolute;top:26px;font-size:38px}
+  .home{right:22px}.gan{left:22px}
+  .track{position:absolute;left:80px;right:80px;top:46px;height:12px;border-radius:6px;background:var(--line)}
+  .done{position:absolute;right:0;top:0;height:12px;border-radius:6px;background:var(--good);width:0;transition:width 1s linear,background 1s}
+  .marker{position:absolute;top:-30px;font-size:38px;transform:translateX(50%);transition:right 1s linear}
+  #ship{top:12px;font-size:30px}
+  /* אזור מרכזי */
+  #main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:0 40px 60px;text-align:center}
+  .row{display:flex;align-items:center;gap:48px}
+  .pic{font-size:150px;line-height:1}
+  .letter{font-size:120px;font-weight:900;color:var(--accent)}
+  .title{font-size:58px;font-weight:800}
+  .sub{font-size:30px;color:var(--quiet)}
+  .big{width:190px;height:190px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:88px;box-shadow:0 10px 0 var(--accent-d);cursor:pointer}
+  .big:active{transform:translateY(8px);box-shadow:0 2px 0 var(--accent-d)}
+  .choices{display:flex;gap:48px}
+  .choice{font-size:120px;background:var(--card);border:5px solid var(--line);border-radius:36px;padding:22px 40px;cursor:pointer}
+  .choice span{display:block;font-size:32px;font-weight:700;margin-top:6px;color:var(--ink)}
+  .choice.on{border-color:var(--good)}
+  #skip{position:absolute;left:24px;bottom:24px;font-size:24px;padding:10px 26px;border-radius:28px;border:2px solid #cfc6b2;background:transparent;color:var(--quiet);cursor:pointer}
+  #confetti{position:fixed;inset:0;pointer-events:none}
+  #corner{position:fixed;top:0;left:0;width:90px;height:90px;z-index:5}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:10}
+  #overlay .box{background:#fff;border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:14px;min-width:340px}
+  #overlay h2{font-size:26px;margin-bottom:6px}
+  #overlay button{font-size:22px;padding:12px;border-radius:12px;border:1px solid #ccc;background:#f6f6f6;cursor:pointer}
+  #start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:8}
+  body.sleep #app{display:none}
+  body.sleep{background:#000}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="road">
+    <div class="end home">🏠</div>
+    <div class="end gan">🏫</div>
+    <div class="track">
+      <div class="done" id="done"></div>
+      <div class="marker" id="bus">🚌</div>
+      <div class="marker" id="ship">⛵</div>
+    </div>
+  </div>
+  <div id="main"></div>
+  <button id="skip">דלג</button>
+</div>
+<div id="start">
+  <div class="pic">🦜</div>
+  <div class="title">אהוי, קפטן כרם!</div>
+  <button class="big" id="go">▶</button>
+  <div class="sub" id="mode"></div>
+</div>
+<div id="corner"></div>
+<div id="overlay"><div class="box">
+  <h2>מסך הורים</h2>
+  <button data-a="restart">התחל מחדש</button>
+  <button data-a="skip">לשלב הבא</button>
+  <button data-a="full">מסך מלא</button>
+  <button data-a="close">סגור</button>
+</div></div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* ===== הגדרות ===== */
+const START = '06:20', LEAVE = '07:17';
+const params = new URLSearchParams(location.search);
+const hash = location.hash.toLowerCase();
+const nowMin = new Date().getHours()*60 + new Date().getMinutes();
+// מצב בדיקה: #test בכתובת, או כשפותחים מחוץ לשעות הבוקר (5:30–7:17) — השעון מתחיל ב-6:20 ברגע הטעינה
+const TEST = params.has('test') || hash.includes('test') || hash.includes('fast') || nowMin < 330 || nowMin > 437;
+// #fast — שעון מהיר פי 10
+const SPEED = Number(params.get('speed')) || (hash.includes('fast') ? 10 : 1);
+
+const STEPS = [
+  {id:'morning', title:'בוקר טוב',      pic:'☀️', letter:'ב', confirm:'record', min:3,  say:'תגיד לצוות בוקר טוב!'},
+  {id:'bath',    title:'שירותים',        pic:'🪥', letter:'ש', confirm:'photo',  min:12, say:'פיפי, צחצוח, שטיפה, וחיוך!'},
+  {id:'food',    title:'ארוחת בוקר',     pic:'🍞', letter:'א', confirm:'choice', min:20, say:'טוסט או קורנפלקס?'},
+  {id:'dress',   title:'התלבשות',        pic:'👕', letter:'ה', confirm:'photo',  min:17, say:'חולצה, מכנסיים, גרביים, נעליים!'},
+  {id:'today',   title:'מה היום',        pic:'🗺️', letter:'מ', confirm:'auto',   min:2},
+  {id:'out',     title:'יוצאים עם התיק', pic:'🎒', letter:'י', confirm:'photo',  min:3,  say:'תיק על הגב!'}
+];
+
+/* תסריט פיראטים */
+const LINES = {
+  open:   ['אהוי, קפטן כרם! בוקר טוב!', 'הספינה התעוררה, ואתה?', 'קפטן על הסיפון!'],
+  to_bath:['לנקות את הסיפון, מלח!', 'כל פיראט מצחצח שיניים!', 'לשטוף פנים במי הים!'],
+  to_food:['הספינה רעבה, לשולחן!', 'ארוחת פיראטים, קדימה!', 'אוצר בצלחת מחכה!'],
+  to_dress:['מדי פיראט, מהר!', 'להתלבש להפלגה!', 'פיראט לא מפליג בפיג׳מה!'],
+  to_today:['מפת היום, קפטן!', 'מה רשום במפה היום?', 'המשקפת מראה...'],
+  to_out: ['תיק על הגב, קפטן!'],
+  praise: ['יו-הו-הו, כל הכבוד!', 'פיראט אמיתי!', 'הקפטן גאה בך!'],
+  finish: ['הספינה מפליגה!', 'הפלגה נעימה בגן!', 'הרימו עוגן, יוצאים!'],
+  timeup: ['הספינה יוצאת, קפטן!']
+};
+const WEEK = {
+  0:{pic:'🌲🧢', text:'היום טיול ביער! נעליים וכובע!'},
+  2:{pic:'👵',   text:'היום סבתא מיכל מגיעה!'},
+  3:{pic:'🥋',   text:'בערב יש ג׳ודו!'},
+  4:{pic:'⚽',   text:'בערב יש כדורגל!'}
+};
+const REGULAR = {pic:'🏫', text:'היום יום רגיל בגן.'};
+
+/* ===== שעון ===== */
+const t0 = Date.now();
+function at(hhmm){ const [h,m]=hhmm.split(':').map(Number); const d=new Date(); d.setHours(h,m,0,0); return d.getTime(); }
+const testStart = at(START);
+function now(){ return TEST ? testStart + (Date.now()-t0)*SPEED : Date.now(); }
+
+/* ===== קול ===== */
+let heVoice = null;
+function loadVoice(){ heVoice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('he')) || null; }
+if ('speechSynthesis' in window){ loadVoice(); speechSynthesis.onvoiceschanged = loadVoice; }
+function say(text){
+  if (!text || !('speechSynthesis' in window)) return Promise.resolve();
+  return new Promise(res => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'he-IL'; if (heVoice) u.voice = heVoice;
+    u.onend = res; u.onerror = res;
+    speechSynthesis.speak(u);
+    setTimeout(res, 6000); // לא נתקעים אם אין קול
+  });
+}
+function pick(key){
+  const arr = LINES[key]; if (!arr) return '';
+  let last = -1; try { last = Number(localStorage.getItem('last_'+key) ?? -1); } catch(e){}
+  let i = Math.floor(Math.random()*arr.length);
+  if (arr.length > 1 && i === last) i = (i+1) % arr.length;
+  try { localStorage.setItem('last_'+key, i); } catch(e){}
+  return arr[i];
+}
+
+/* ===== מצב ===== */
+let idx = 0, finished = false, busy = false;
+const main = document.getElementById('main');
+const totalMin = STEPS.reduce((s,x)=>s+x.min,0);
+
+function el(html){ main.innerHTML = html; }
+
+function showStep(){
+  busy = false;
+  const s = STEPS[idx];
+  if (s.confirm === 'auto'){ return showToday(); }
+  let action = '';
+  if (s.confirm === 'record') action = `<button class="big" id="ok">🎤</button>`;
+  if (s.confirm === 'photo')  action = `<button class="big" id="ok">📷</button>`;
+  if (s.confirm === 'choice') action = `<div class="choices">
+      <div class="choice" data-c="טוסט">🥪<span>טוסט</span></div>
+      <div class="choice" data-c="קורנפלקס">🥣<span>קורנפלקס</span></div></div>`;
+  el(`<div class="row"><div class="letter">${s.letter}</div><div class="pic">${s.pic}</div></div>
+      <div class="title">${s.title}</div>${action}`);
+  say(s.say);
+  const ok = document.getElementById('ok'); if (ok) ok.onclick = confirmStep;
+  main.querySelectorAll('.choice').forEach(c => c.onclick = () => {
+    main.querySelectorAll('.choice').forEach(x=>x.classList.remove('on'));
+    c.classList.add('on');
+    say(c.dataset.c + '!');
+    if (!document.getElementById('ok')){
+      const b = document.createElement('button'); b.className='big'; b.id='ok'; b.textContent='🍽️';
+      b.onclick = confirmStep; main.appendChild(b);
+    }
+  });
+}
+
+async function showToday(){
+  const ev = WEEK[new Date(now()).getDay()] || REGULAR;
+  el(`<div class="pic">${ev.pic}</div><div class="title">${ev.text}</div>`);
+  await say(ev.text);
+  await wait(2500);
+  next();
+}
+
+async function confirmStep(){
+  if (busy) return; busy = true;
+  const nextStep = STEPS[idx+1];
+  burst();
+  el(`<div class="pic">🎉</div><div class="title">כל הכבוד</div>
+      ${nextStep ? `<div class="sub">הבא: ${nextStep.title}</div>` : ''}`);
+  await say(pick('praise'));
+  if (nextStep) await say(pick('to_'+nextStep.id));
+  await wait(600);
+  next();
+}
+
+function next(){
+  idx++;
+  if (idx >= STEPS.length) return finish('finish');
+  showStep();
+}
+
+async function finish(kind){
+  if (finished) return; finished = true;
+  el(`<div class="pic">⛵</div><div class="title">יוצאים!</div>`);
+  burst();
+  await say(pick(kind));
+  setTimeout(() => document.body.classList.add('sleep'), 60000);
+}
+
+/* ===== פס הדרך ===== */
+function tick(){
+  const s = at(START), l = at(LEAVE), n = now();
+  const frac = Math.min(1, Math.max(0, (n - s) / (l - s)));
+  const left = (l - n) / 60000;
+  const done = document.getElementById('done');
+  done.style.width = (frac*100) + '%';
+  done.style.background = left > 15 ? 'var(--good)' : left > 5 ? 'var(--warn)' : 'var(--late)';
+  document.getElementById('bus').style.right = (frac*100) + '%';
+  const doneMin = STEPS.slice(0, idx).reduce((a,x)=>a+x.min,0);
+  document.getElementById('ship').style.right = (Math.min(1, doneMin/totalMin)*100) + '%';
+  if (n >= l && !finished && started) finish('timeup');
+}
+setInterval(tick, 1000);
+
+/* ===== קונפטי ===== */
+const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+let parts = [];
+function burst(){
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ['#1f6feb','#2da44e','#e8730c','#d4a017','#a371f7','#f85149'];
+  for (let i=0;i<140;i++) parts.push({x:innerWidth/2, y:innerHeight/2, vx:(Math.random()-.5)*16, vy:Math.random()*-16-4, s:6+Math.random()*8, c:colors[i%colors.length], life:120});
+  if (parts.length === 140) requestAnimationFrame(draw);
+}
+function draw(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.45; p.life--; cx.fillStyle=p.c; cx.fillRect(p.x,p.y,p.s,p.s); });
+  parts = parts.filter(p=>p.life>0 && p.y<cv.height+20);
+  if (parts.length) requestAnimationFrame(draw); else cx.clearRect(0,0,cv.width,cv.height);
+}
+
+/* ===== כפתורים ===== */
+function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+document.getElementById('skip').onclick = () => { if (!busy && started) next(); };
+let started = false;
+if (TEST) document.getElementById('mode').textContent = 'מצב בדיקה: השעון מתחיל ב-6:20' + (SPEED > 1 ? ' ורץ פי ' + SPEED : '');
+document.getElementById('go').onclick = async () => {
+  started = true;
+  document.getElementById('start').style.display = 'none';
+  tick();
+  await say(pick('open'));
+  showStep();
+};
+/* מסך הורים: לחיצה ארוכה של 2 שניות בפינה השמאלית העליונה */
+let pressT;
+const corner = document.getElementById('corner'), ov = document.getElementById('overlay');
+corner.addEventListener('pointerdown', () => pressT = setTimeout(() => ov.style.display='flex', 2000));
+['pointerup','pointerleave','pointercancel'].forEach(e => corner.addEventListener(e, () => clearTimeout(pressT)));
+ov.addEventListener('click', e => {
+  const a = e.target.dataset.a; if (!a) return;
+  ov.style.display = 'none';
+  if (a === 'restart') location.reload();
+  if (a === 'skip' && started && !finished) next();
+  if (a === 'full') document.documentElement.requestFullscreen?.();
+});
+</script>
+</body>
+</html>
