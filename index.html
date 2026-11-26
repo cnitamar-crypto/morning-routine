@@ -38,6 +38,19 @@
   #overlay h2{font-size:26px;margin-bottom:6px}
   #overlay button{font-size:22px;padding:12px;border-radius:12px;border:1px solid #ccc;background:#f6f6f6;cursor:pointer}
   #start{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:8}
+  /* מצלמה */
+  #cam{position:fixed;inset:0;background:#000;display:none;z-index:7}
+  #cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #cam .frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:6px dashed #fff;opacity:.9}
+  #cam .frame.face{width:34vh;height:44vh;border-radius:50%}
+  #cam .frame.body{width:40vh;height:86vh;border-radius:40px}
+  #cam .count{position:absolute;top:4vh;right:8vw;font-size:24vh;font-weight:900;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.5)}
+  #cam .hint{position:absolute;bottom:4vh;left:0;right:0;text-align:center;color:#fff;font-size:32px;font-weight:700;text-shadow:0 2px 8px #000}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
+  .shot{max-height:44vh;max-width:60vw;border-radius:24px;border:6px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .mic{width:200px;height:200px;border-radius:50%;background:#f85149;color:#fff;font-size:90px;display:flex;align-items:center;justify-content:center;animation:pulse 1s infinite;cursor:pointer}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .again{font-size:24px;padding:10px 24px;border-radius:28px;border:2px solid #cfc6b2;background:#fff;color:var(--ink);cursor:pointer}
   body.sleep #app{display:none}
   body.sleep{background:#000}
 </style>
@@ -71,6 +84,8 @@
   <button data-a="close">סגור</button>
 </div></div>
 <canvas id="confetti"></canvas>
+<div id="cam"><video id="video" autoplay playsinline muted></video><div class="frame" id="frame"></div><div class="count" id="count"></div><div class="hint" id="hint"></div></div>
+<div id="flash"></div>
 
 <script>
 /* ===== הגדרות ===== */
@@ -85,11 +100,11 @@ const SPEED = Number(params.get('speed')) || (hash.includes('fast') ? 10 : 1);
 
 const STEPS = [
   {id:'morning', title:'בוקר טוב',      pic:'☀️', letter:'ב', confirm:'record', min:3,  say:'תגיד לצוות בוקר טוב!'},
-  {id:'bath',    title:'שירותים',        pic:'🪥', letter:'ש', confirm:'photo',  min:12, say:'פיפי, צחצוח, שטיפה, וחיוך!'},
+  {id:'bath',    title:'שירותים',        pic:'🪥', letter:'ש', confirm:'photo', frame:'face', min:12, say:'פיפי, צחצוח, שטיפה, וחיוך!'},
   {id:'food',    title:'ארוחת בוקר',     pic:'🍞', letter:'א', confirm:'choice', min:20, say:'טוסט או קורנפלקס?'},
-  {id:'dress',   title:'התלבשות',        pic:'👕', letter:'ה', confirm:'photo',  min:17, say:'חולצה, מכנסיים, גרביים, נעליים!'},
+  {id:'dress',   title:'התלבשות',        pic:'👕', letter:'ה', confirm:'photo', frame:'body', min:17, say:'חולצה, מכנסיים, גרביים, נעליים!'},
   {id:'today',   title:'מה היום',        pic:'🗺️', letter:'מ', confirm:'auto',   min:2},
-  {id:'out',     title:'יוצאים עם התיק', pic:'🎒', letter:'י', confirm:'photo',  min:3,  say:'תיק על הגב!'}
+  {id:'out',     title:'יוצאים עם התיק', pic:'🎒', letter:'י', confirm:'photo', frame:'body', min:3,  say:'תיק על הגב!'}
 ];
 
 /* תסריט פיראטים */
@@ -161,14 +176,14 @@ function showStep(){
   el(`<div class="row"><div class="letter">${s.letter}</div><div class="pic">${s.pic}</div></div>
       <div class="title">${s.title}</div>${action}`);
   say(s.say);
-  const ok = document.getElementById('ok'); if (ok) ok.onclick = confirmStep;
+  const ok = document.getElementById('ok'); if (ok) ok.onclick = () => doConfirm(s);
   main.querySelectorAll('.choice').forEach(c => c.onclick = () => {
     main.querySelectorAll('.choice').forEach(x=>x.classList.remove('on'));
     c.classList.add('on');
     say(c.dataset.c + '!');
     if (!document.getElementById('ok')){
       const b = document.createElement('button'); b.className='big'; b.id='ok'; b.textContent='🍽️';
-      b.onclick = confirmStep; main.appendChild(b);
+      b.onclick = () => doConfirm(s); main.appendChild(b);
     }
   });
 }
@@ -181,16 +196,118 @@ async function showToday(){
   next();
 }
 
-async function confirmStep(){
+/* ===== אישור שלב: צילום / הקלטה / כפתור ===== */
+const retaken = {};
+async function doConfirm(s){
   if (busy) return; busy = true;
+  let media = null;
+  if (s.confirm === 'photo'){
+    const b = await takePhoto(s.frame);
+    if (b){ media = {type:'photo', blob:b}; save(s.id, b); }
+  } else if (s.confirm === 'record'){
+    const b = await recordVoice();
+    if (b){ media = {type:'audio', blob:b}; save(s.id, b); }
+  }
+  reward(media, s);
+}
+
+async function reward(media, s){
   const nextStep = STEPS[idx+1];
   burst();
-  el(`<div class="pic">🎉</div><div class="title">כל הכבוד</div>
-      ${nextStep ? `<div class="sub">הבא: ${nextStep.title}</div>` : ''}`);
-  await say(pick('praise'));
+  const isPhoto = media && media.type === 'photo';
+  el(`${isPhoto ? `<img class="shot" src="${URL.createObjectURL(media.blob)}" alt="">` : '<div class="pic">🎉</div>'}
+      <div class="title">כל הכבוד</div>
+      ${nextStep ? `<div class="sub">הבא: ${nextStep.title}</div>` : ''}
+      ${isPhoto && !retaken[s.id] ? '<button class="again" id="again">📷 שוב</button>' : ''}`);
+  let again = false;
+  const ag = document.getElementById('again');
+  if (ag) ag.onclick = () => { again = true; try { speechSynthesis.cancel(); } catch(e){} };
+  if (media && media.type === 'audio') await playBlob(media.blob);
+  await Promise.all([say(pick('praise')), wait(2500)]);
+  if (again){ retaken[s.id] = true; busy = false; return doConfirm(s); }
   if (nextStep) await say(pick('to_'+nextStep.id));
+  if (again){ retaken[s.id] = true; busy = false; return doConfirm(s); }
   await wait(600);
   next();
+}
+
+/* ===== מצלמה ===== */
+let stream = null;
+async function takePhoto(kind){
+  const cam = document.getElementById('cam'), v = document.getElementById('video');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}}, audio:false});
+  } catch(e){ return null; }               // אין מצלמה / אין הרשאה → ממשיכים בלי צילום
+  v.srcObject = stream;
+  document.getElementById('frame').className = 'frame ' + (kind || 'face');
+  document.getElementById('hint').textContent = kind === 'body' ? 'כל הגוף בתוך המסגרת' : 'הפנים בתוך העיגול';
+  cam.style.display = 'block';
+  await v.play().catch(()=>{});
+  await wait(1500);
+  const c = document.getElementById('count');
+  for (const n of [3,2,1]){ c.textContent = n; await wait(1000); }
+  c.textContent = '';
+  const shot = document.createElement('canvas');
+  shot.width = v.videoWidth || 1280; shot.height = v.videoHeight || 720;
+  const g = shot.getContext('2d'); g.translate(shot.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, shot.width, shot.height);
+  click(); flash();
+  const blob = await new Promise(r => shot.toBlob(r, 'image/jpeg', 0.75));
+  await wait(400);
+  cam.style.display = 'none';
+  stream.getTracks().forEach(t => t.stop()); stream = null;   // המצלמה כבויה בין שלבים
+  return blob;
+}
+let actx;
+function click(){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const len = Math.floor(actx.sampleRate * 0.07), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 3);
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.start();
+  } catch(e){}
+}
+function flash(){ const f = document.getElementById('flash'); f.style.transition='none'; f.style.opacity = 1; requestAnimationFrame(()=>{ f.style.transition='opacity .5s'; f.style.opacity = 0; }); }
+
+/* ===== הקלטה ===== */
+async function recordVoice(){
+  let ms;
+  try { ms = await navigator.mediaDevices.getUserMedia({audio:true}); } catch(e){ return null; }
+  el(`<div class="mic" id="mic">🎤</div><div class="sub">מדברים עכשיו...</div>`);
+  const rec = new MediaRecorder(ms), chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  const done = new Promise(r => rec.onstop = r);
+  rec.start();
+  const stop = () => { if (rec.state === 'recording') rec.stop(); };
+  document.getElementById('mic').onclick = stop;   // לחיצה = סיום מוקדם
+  setTimeout(stop, 5000);                          // עד 5 שניות
+  await done;
+  ms.getTracks().forEach(t => t.stop());
+  return chunks.length ? new Blob(chunks, {type: rec.mimeType || 'audio/webm'}) : null;
+}
+function playBlob(b){
+  return new Promise(r => {
+    const a = new Audio(URL.createObjectURL(b));
+    a.onended = r; a.onerror = r; a.play().catch(r);
+    setTimeout(r, 7000);
+  });
+}
+
+/* ===== שמירה מקומית: 7 ימים אחרונים, רק בטאבלט ===== */
+function openDb(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('keram', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('media', {keyPath:'id'});
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function save(step, blob){
+  try {
+    const d = await openDb(), day = new Date(now()).toISOString().slice(0,10);
+    const st = d.transaction('media', 'readwrite').objectStore('media');
+    st.put({id: day + '_' + step, day, step, blob, t: Date.now()});
+    const cutoff = Date.now() - 7*864e5;
+    st.openCursor().onsuccess = e => { const c = e.target.result; if (!c) return; if (c.value.t < cutoff && !c.value.fav) c.delete(); c.continue(); };
+  } catch(e){}
 }
 
 function next(){
@@ -246,6 +363,9 @@ if (TEST) document.getElementById('mode').textContent = 'מצב בדיקה: הש
 document.getElementById('go').onclick = async () => {
   started = true;
   document.getElementById('start').style.display = 'none';
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+  // בקשת הרשאה למצלמה ולמיקרופון פעם אחת, בהתחלה — לא באמצע שלב
+  try { const p = await navigator.mediaDevices.getUserMedia({video:true, audio:true}); p.getTracks().forEach(t => t.stop()); } catch(e){}
   tick();
   await say(pick('open'));
   showStep();
